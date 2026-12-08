@@ -1,0 +1,208 @@
+ 
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#D5E8DF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>My Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F8F8F3;color:#414B48;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:650px;margin:auto;padding:24px 18px 100px}
+header{display:flex;justify-content:space-between;align-items:center;letter-spacing:5px}
+h1{font-size:29px;font-weight:500;letter-spacing:-1px}
+h2{font-size:19px;font-weight:600}
+small{color:#65776D}
+.panel{background:#D5E8DF;border-radius:22px;padding:20px;margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{border:0;border-radius:17px;min-height:100px;padding:14px 5px;color:#414B48;font-size:13px}
+.tile span{display:block;font-size:25px;margin-bottom:10px}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.primary{background:#414B48;color:white;border:0;border-radius:14px;padding:13px 20px}
+.task{padding:14px;margin:9px 0;border-radius:13px;display:flex;gap:10px;align-items:center}
+.task div{flex:1;overflow-wrap:anywhere}
+.task button{border:0;background:transparent;color:inherit}
+.sos{background:#C93646!important;color:white}
+.done{opacity:.55;text-decoration:line-through}
+nav{position:fixed;bottom:0;left:0;right:0;background:#F8F8F3;border-top:1px solid #D5E8DF;display:flex;justify-content:space-around;padding:12px 5px calc(12px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;color:#414B48;font-size:13px}
+dialog{border:0;border-radius:22px;background:#F8F8F3;color:#414B48;width:92%;max-width:450px;padding:22px}
+dialog::backdrop{background:#414B4877}
+input,select,textarea{width:100%;padding:12px;border:1px solid #C8D6CE;border-radius:10px;background:white;color:#414B48;margin:6px 0 14px}
+label{font-size:13px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.day{border:0;border-radius:12px;background:#ffffff88;padding:12px 2px;color:#414B48}
+.active{background:#414B48;color:white}
+</style>
+</head>
+<body>
+<main>
+<header><strong>MY LIFE</strong><span>✳</span></header>
+<p id="date"></p>
+<h1 id="greeting"></h1>
+<section class="panel">
+<h2>Η ημέρα σου με μια ματιά</h2>
+<p id="summary"></p>
+</section>
+<section class="panel">
+<h2 id="month"></h2>
+<div class="week" id="week"></div>
+</section>
+<h2 id="sectionTitle">Το πρόγραμμά μου</h2>
+<div id="tasks"></div>
+<button class="primary" onclick="openForm()">＋ Νέα καταχώριση</button>
+<h2>Ο χώρος μου</h2>
+<div class="grid" id="categories"></div>
+</main>
+<nav>
+<button onclick="home()">⌂ Αρχική</button>
+<button onclick="calendar()">▦ Ημερολόγιο</button>
+<button onclick="openForm()">＋ Προσθήκη</button>
+<button onclick="settings()">⚙ Ρυθμίσεις</button>
+</nav>
+<dialog id="editor">
+<form id="entryForm">
+<h2>Νέα καταχώριση</h2>
+<label>Τίτλος</label>
+<input id="entryTitle" required placeholder="Τι θέλεις να οργανώσεις;">
+<label>Κατηγορία</label>
+<select id="category"></select>
+<label>Ημερομηνία</label>
+<input type="date" id="entryDate">
+<label>Ώρα (προαιρετικά)</label>
+<input type="time" id="entryTime">
+<label>Προτεραιότητα</label>
+<select id="priority">
+<option value="normal">Κανονική</option>
+<option value="important">Σημαντική</option>
+<option value="high">Υψηλή</option>
+<option value="sos">SOS</option>
+</select>
+<label>Σημειώσεις</label>
+<textarea id="notes" rows="3"></textarea>
+<button class="primary" type="submit">Αποθήκευση</button>
+<button type="button" onclick="editor.close()">Ακύρωση</button>
+</form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const cats=[
+["Ημερολόγιο","▦","#D5E8DF"],
+["Υποχρεώσεις","✓","#F5E9B5"],
+["Παιδί","☆","#D4E3EF"],
+["Υγεία","♡","#E9B8B5"],
+["Παραγγελίες","□","#DED5EA"],
+["Οικονομικά","€","#E8DFD2"],
+["Αγορές","♧","#EED3BE"],
+["Διατροφή","♨","#B8CBB7"],
+["Σημειώσεις","✎","#E5CDD6"],
+["Ταξίδια","✈","#D4E3EF"],
+["Οικογένεια","⌂","#E8DFD2"],
+["Προσωπικά","✳","#DED5EA"]
+];
+let items=JSON.parse(localStorage.getItem("myLifeItems")||"[]");
+let name=localStorage.getItem("myLifeName")||"";
+let filter="";
+function dateKey(d){
+return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+let selected=dateKey(new Date());
+function save(){
+localStorage.setItem("myLifeItems",JSON.stringify(items));
+render();
+}
+function render(){
+let now=new Date(),today=dateKey(now);
+$("date").textContent=now.toLocaleDateString("el-GR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+$("greeting").textContent=(now.getHours()<12?"Καλημέρα":now.getHours()<18?"Καλησπέρα":"Καλό βράδυ")+(name?", "+name:"")+"!";
+let pending=items.filter(x=>x.date===today&&!x.done);
+let urgent=pending.filter(x=>x.priority==="sos");
+let overdue=items.filter(x=>x.date&&x.date<today&&!x.done);
+$("summary").textContent="Σήμερα έχεις "+pending.length+" εκκρεμότητες, "+urgent.length+" SOS και "+overdue.length+" εκκρεμότητες προηγούμενων ημερών."+ (pending.length?" Σε περιμένουν: "+pending.map(x=>x.title).join(", ")+".":"");
+let d=new Date(selected+"T12:00:00");
+$("month").textContent=d.toLocaleDateString("el-GR",{month:"long",year:"numeric"});
+d.setDate(d.getDate()-(d.getDay()+6)%7);
+$("week").replaceChildren();
+for(let i=0;i<7;i++){
+let key=dateKey(d),b=document.createElement("button");
+b.className="day"+(key===selected?" active":"");
+b.textContent=["Δ","Τ","Τ","Π","Π","Σ","Κ"][i]+" "+d.getDate();
+b.onclick=()=>{selected=key;filter="";render()};
+$("week").append(b);
+d.setDate(d.getDate()+1);
+}
+$("sectionTitle").textContent=filter||"Πρόγραμμα · "+new Date(selected+"T12:00:00").toLocaleDateString("el-GR");
+$("tasks").replaceChildren();
+let list=items.filter(x=>filter?x.category===filter:x.date===selected||(!x.done&&x.date&&x.date<selected&&selected===today));
+list.sort((a,b)=>Number(b.priority==="sos")-Number(a.priority==="sos")||(a.time||"").localeCompare(b.time||""));
+if(!list.length)$("tasks").textContent="Δεν υπάρχουν καταχωρίσεις.";
+list.forEach(x=>{
+let row=document.createElement("div");
+row.className="task"+(x.priority==="sos"?" sos":"")+(x.done?" done":"");
+row.style.background=x.priority==="high"?"#E9B8B5":x.priority==="important"?"#F5E9B5":(cats.find(c=>c[0]===x.category)||cats[0])[2];
+let check=document.createElement("button");
+check.textContent=x.done?"☑":"☐";
+check.onclick=()=>{x.done=!x.done;save()};
+let text=document.createElement("div");
+let title=document.createElement("strong");
+title.textContent=(x.priority==="sos"?"SOS · ":"")+x.title;
+let detail=document.createElement("div");
+detail.style.fontSize="12px";
+detail.textContent=[x.date,x.time,x.notes].filter(Boolean).join(" · ");
+text.append(title,detail);
+let del=document.createElement("button");
+del.textContent="×";
+del.onclick=()=>{if(confirm("Διαγραφή καταχώρισης;")){items=items.filter(y=>y.id!==x.id);save()}};
+row.append(check,text,del);
+$("tasks").append(row);
+});
+}
+cats.forEach(c=>{
+let b=document.createElement("button");
+b.className="tile";
+b.style.background=c[2];
+let icon=document.createElement("span");
+icon.textContent=c[1];
+b.append(icon,document.createTextNode(c[0]));
+b.onclick=()=>{filter=c[0];render();$("sectionTitle").scrollIntoView({behavior:"smooth"})};
+$("categories").append(b);
+$("category").add(new Option(c[0],c[0]));
+});
+function openForm(){
+$("entryForm").reset();
+$("entryDate").value=selected;
+if(filter)$("category").value=filter;
+$("editor").showModal();
+}
+$("entryForm").onsubmit=e=>{
+e.preventDefault();
+items.push({
+id:Date.now(),
+title:$("entryTitle").value,
+category:$("category").value,
+date:$("entryDate").value,
+time:$("entryTime").value,
+priority:$("priority").value,
+notes:$("notes").value,
+done:false
+});
+$("editor").close();
+save();
+};
+function home(){
+selected=dateKey(new Date());filter="";render();window.scrollTo(0,0);
+}
+function calendar(){
+filter="";render();$("month").scrollIntoView({behavior:"smooth"});
+}
+function settings(){
+let n=prompt("Πώς θέλεις να σε αποκαλεί η εφαρμογή;",name);
+if(n!==null){name=n;localStorage.setItem("myLifeName",name);render()}
+}
+render();
+</script>
+</body>
+</html>
